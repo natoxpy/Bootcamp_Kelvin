@@ -1,0 +1,3 @@
+[submodule "capstone2"]
+	path = capstone2
+	url = git@github.com:natoxpy/laika.git
