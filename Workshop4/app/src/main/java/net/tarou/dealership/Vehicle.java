@@ -3,11 +3,9 @@ package net.tarou.dealership;
 import java.math.BigDecimal;
 
 /**
- * One vehicle on the lot. Each field is one column of the inventory file:
+ * One vehicle, as the dealership API sends and receives it.
  *
- * <pre>vin|year|make|model|type|color|odometer|price</pre>
- *
- * A vehicle is identified by its VIN, so {@link #equals(Object)} compares VINs only.
+ * <p>A vehicle is identified by its VIN, so {@link #equals(Object)} compares VINs only.
  */
 public class Vehicle {
     private String vin;
@@ -18,6 +16,7 @@ public class Vehicle {
     private String color;
     private int odometer;
     private BigDecimal price;
+    private boolean sold;
 
     public Vehicle() {
         this("", 0, "", "", VehicleType.CAR, "", 0, BigDecimal.ZERO);
@@ -106,6 +105,15 @@ public class Vehicle {
         this.price = price;
     }
 
+    /** True once the vehicle is on a sales or lease contract and so off the lot. */
+    public boolean isSold() {
+        return sold;
+    }
+
+    public void setSold(boolean sold) {
+        this.sold = sold;
+    }
+
     @Override
     public boolean equals(Object other) {
         if (this == other) {
@@ -122,18 +130,10 @@ public class Vehicle {
         return vin == null ? 0 : vin.toUpperCase().hashCode();
     }
 
-    /** The record line as it is written to the inventory file. */
+    /** One readable line, for confirmations: year, make, model, VIN, color, type, miles and price. */
     @Override
     public String toString() {
-        return String.join(
-                "|",
-                vin,
-                String.valueOf(year),
-                make,
-                model,
-                type == null ? "" : type.name(),
-                color,
-                String.valueOf(odometer),
-                price == null ? "" : price.toPlainString());
+        return year + " " + make + " " + model + " (VIN " + vin + "), " + color + " " + type
+                + ", " + odometer + " miles, " + (price == null ? "no price" : price.toPlainString());
     }
 }

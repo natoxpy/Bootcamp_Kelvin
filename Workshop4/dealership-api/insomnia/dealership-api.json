@@ -1,0 +1,323 @@
+{
+  "_type": "export",
+  "__export_format": 4,
+  "__export_source": "dealership-api",
+  "resources": [
+    {
+      "_id": "wrk_dealership",
+      "_type": "workspace",
+      "name": "Car Dealership API",
+      "scope": "collection",
+      "parentId": null
+    },
+    {
+      "_id": "env_base",
+      "_type": "environment",
+      "parentId": "wrk_dealership",
+      "name": "Base Environment",
+      "data": {
+        "base_url": "http://localhost:8080"
+      }
+    },
+    {
+      "_id": "fld_vehicles",
+      "_type": "request_group",
+      "parentId": "wrk_dealership",
+      "name": "Vehicles",
+      "metaSortKey": 1
+    },
+    {
+      "_id": "fld_contracts",
+      "_type": "request_group",
+      "parentId": "wrk_dealership",
+      "name": "Contracts",
+      "metaSortKey": 2
+    },
+    {
+      "_id": "fld_dealerships",
+      "_type": "request_group",
+      "parentId": "wrk_dealership",
+      "name": "Dealerships",
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_01",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "All vehicles",
+      "method": "GET",
+      "url": "{{ _.base_url }}/vehicles",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 1
+    },
+    {
+      "_id": "req_02",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Search: price range",
+      "method": "GET",
+      "url": "{{ _.base_url }}/vehicles?minPrice=2000&maxPrice=15000",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 2
+    },
+    {
+      "_id": "req_03",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Search: make + model",
+      "method": "GET",
+      "url": "{{ _.base_url }}/vehicles?make=ford&model=ranger",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 3
+    },
+    {
+      "_id": "req_04",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Search: year range",
+      "method": "GET",
+      "url": "{{ _.base_url }}/vehicles?minYear=2005&maxYear=2015",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 4
+    },
+    {
+      "_id": "req_05",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Search: color",
+      "method": "GET",
+      "url": "{{ _.base_url }}/vehicles?color=gray",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 5
+    },
+    {
+      "_id": "req_06",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Search: mileage range",
+      "method": "GET",
+      "url": "{{ _.base_url }}/vehicles?minMiles=50000&maxMiles=150000",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 6
+    },
+    {
+      "_id": "req_07",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Search: type",
+      "method": "GET",
+      "url": "{{ _.base_url }}/vehicles?type=truck",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 7
+    },
+    {
+      "_id": "req_08",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Vehicle by VIN",
+      "method": "GET",
+      "url": "{{ _.base_url }}/vehicles/10503",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 8
+    },
+    {
+      "_id": "req_09",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Add vehicle",
+      "method": "POST",
+      "url": "{{ _.base_url }}/vehicles",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"vin\": \"10503\",\n  \"year\": 2023,\n  \"make\": \"Honda\",\n  \"model\": \"CR-V\",\n  \"type\": \"suv\",\n  \"color\": \"Blue\",\n  \"odometer\": 21000,\n  \"price\": 26500.0,\n  \"dealershipId\": 1\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "metaSortKey": 9
+    },
+    {
+      "_id": "req_10",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Update vehicle",
+      "method": "PUT",
+      "url": "{{ _.base_url }}/vehicles/10503",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"year\": 2023,\n  \"make\": \"Honda\",\n  \"model\": \"CR-V\",\n  \"type\": \"suv\",\n  \"color\": \"Red\",\n  \"odometer\": 21000,\n  \"price\": 25900.0,\n  \"dealershipId\": 1\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "metaSortKey": 10
+    },
+    {
+      "_id": "req_11",
+      "_type": "request",
+      "parentId": "fld_vehicles",
+      "name": "Delete vehicle",
+      "method": "DELETE",
+      "url": "{{ _.base_url }}/vehicles/10503",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 11
+    },
+    {
+      "_id": "req_12",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "Sell vehicle",
+      "method": "POST",
+      "url": "{{ _.base_url }}/sales-contracts",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"vin\": \"44901\",\n  \"customerName\": \"Dana Wyatt\",\n  \"customerEmail\": \"dana@example.com\",\n  \"financed\": true,\n  \"addOns\": [\n    \"Nitrogen tires\",\n    \"Wheel locks\"\n  ]\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "metaSortKey": 12
+    },
+    {
+      "_id": "req_13",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "Sales contract by ID",
+      "method": "GET",
+      "url": "{{ _.base_url }}/sales-contracts/1",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 13
+    },
+    {
+      "_id": "req_14",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "Lease vehicle",
+      "method": "POST",
+      "url": "{{ _.base_url }}/lease-contracts",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"vin\": \"10502\",\n  \"customerName\": \"Zach Westly\",\n  \"customerEmail\": \"zach@example.com\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "metaSortKey": 14
+    },
+    {
+      "_id": "req_15",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "Lease contract by ID",
+      "method": "GET",
+      "url": "{{ _.base_url }}/lease-contracts/1",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 15
+    },
+    {
+      "_id": "req_16",
+      "_type": "request",
+      "parentId": "fld_dealerships",
+      "name": "All dealerships",
+      "method": "GET",
+      "url": "{{ _.base_url }}/dealerships",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 16
+    },
+    {
+      "_id": "req_17",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "Quote a sale",
+      "method": "POST",
+      "url": "{{ _.base_url }}/sales-contracts/quote",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"vin\": \"44901\",\n  \"customerName\": \"Dana Wyatt\",\n  \"customerEmail\": \"dana@example.com\",\n  \"financed\": true,\n  \"addOns\": [\n    \"Wheel locks\"\n  ]\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "metaSortKey": 17
+    },
+    {
+      "_id": "req_18",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "Quote a lease",
+      "method": "POST",
+      "url": "{{ _.base_url }}/lease-contracts/quote",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"vin\": \"10502\",\n  \"customerName\": \"Zach Westly\",\n  \"customerEmail\": \"zach@example.com\"\n}"
+      },
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "metaSortKey": 18
+    },
+    {
+      "_id": "req_19",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "All contracts",
+      "method": "GET",
+      "url": "{{ _.base_url }}/contracts",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 19
+    },
+    {
+      "_id": "req_20",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "Last 10 contracts",
+      "method": "GET",
+      "url": "{{ _.base_url }}/contracts?last=10",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 20
+    },
+    {
+      "_id": "req_21",
+      "_type": "request",
+      "parentId": "fld_contracts",
+      "name": "Add-on catalog",
+      "method": "GET",
+      "url": "{{ _.base_url }}/add-ons",
+      "body": {},
+      "headers": [],
+      "metaSortKey": 21
+    }
+  ]
+}

@@ -1,6 +1,5 @@
 package net.tarou.dealership;
 
-import java.io.FileNotFoundException;
 import java.util.List;
 import java.util.Scanner;
 
@@ -8,7 +7,7 @@ import java.util.Scanner;
  * The password-gated side menu for looking at recorded contracts.
  *
  * <p>{@link UserInterface} only hands control here after the password check, so this class is
- * just the contract browsing loop: list all contracts, or the last ten.
+ * just the contract browsing loop: list all contracts, or the last ten, as the API returns them.
  */
 public class AdminUserInterface {
     static final String PASSWORD = "admin";
@@ -18,11 +17,11 @@ public class AdminUserInterface {
     private static final int BACK = 99;
     private static final int RECENT_COUNT = 10;
 
-    private final ContractDataManager contractManager;
+    private final DealershipApi api;
     private final Scanner keyboard;
 
-    public AdminUserInterface(ContractDataManager contractManager, Scanner keyboard) {
-        this.contractManager = contractManager;
+    public AdminUserInterface(DealershipApi api, Scanner keyboard) {
+        this.api = api;
         this.keyboard = keyboard;
     }
 
@@ -56,46 +55,23 @@ public class AdminUserInterface {
             }
 
             switch (command) {
-                case ALL_CONTRACTS:
-                    displayContracts(readContracts(), "Contracts");
-                    break;
-                case LAST_TEN:
-                    displayContracts(readRecentContracts(), "Last " + RECENT_COUNT + " contracts");
-                    break;
-                case BACK:
-                    staying = false;
-                    break;
-                default:
-                    System.out.println("That is not a menu option. Pick 1, 2, or 99.");
-                    break;
+                case ALL_CONTRACTS -> displayContracts(null, "Contracts");
+                case LAST_TEN -> displayContracts(RECENT_COUNT, "Last " + RECENT_COUNT + " contracts");
+                case BACK -> staying = false;
+                default -> System.out.println("That is not a menu option. Pick 1, 2, or 99.");
             }
         }
     }
 
-    private List<Contract> readContracts() {
+    private void displayContracts(Integer last, String heading) {
+        List<ContractSummary> contracts;
         try {
-            return contractManager.getAllContracts();
-        } catch (FileNotFoundException e) {
-            System.out.println(
-                    "Could not open " + contractManager.getContractsFile().toAbsolutePath() + ": " + e.getMessage());
-            return List.of();
-        } catch (IllegalStateException e) {
-            System.out.println(e.getMessage());
-            return List.of();
-        }
-    }
-
-    private List<Contract> readRecentContracts() {
-        List<Contract> contracts = readContracts();
-
-        if (contracts.size() <= RECENT_COUNT) {
-            return contracts;
+            contracts = api.contracts(last);
+        } catch (ApiException e) {
+            System.out.println(e.getMessage() + ".");
+            return;
         }
 
-        return contracts.subList(contracts.size() - RECENT_COUNT, contracts.size());
-    }
-
-    private void displayContracts(List<Contract> contracts, String heading) {
         if (contracts.isEmpty()) {
             System.out.println("No contracts recorded yet.");
             return;
@@ -107,20 +83,18 @@ public class AdminUserInterface {
                 "%-6s %-10s %-20s %-8s %-5s %-12s %-16s %12s %10s%n",
                 "TYPE", "DATE", "CUSTOMER", "VIN", "YEAR", "MAKE", "MODEL", "TOTAL", "MONTHLY");
 
-        for (Contract contract : contracts) {
-            Vehicle vehicle = contract.getVehicle();
-
+        for (ContractSummary contract : contracts) {
             System.out.printf(
                     "%-6s %-10s %-20s %-8s %-5d %-12s %-16s %12s %10s%n",
-                    contract instanceof SalesContract ? "SALE" : "LEASE",
-                    contract.getDate(),
-                    contract.getCustomerName(),
-                    vehicle.getVin(),
-                    vehicle.getYear(),
-                    vehicle.getMake(),
-                    vehicle.getModel(),
-                    contract.getTotalPrice().toPlainString(),
-                    contract.getMonthlyPayment().toPlainString());
+                    contract.type(),
+                    contract.contractDate(),
+                    contract.customerName(),
+                    contract.vin(),
+                    contract.year(),
+                    contract.make(),
+                    contract.model(),
+                    contract.totalPrice().toPlainString(),
+                    contract.monthlyPayment().toPlainString());
         }
 
         System.out.println();

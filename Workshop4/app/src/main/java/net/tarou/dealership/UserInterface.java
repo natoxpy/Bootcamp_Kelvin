@@ -1,16 +1,20 @@
 package net.tarou.dealership;
 
-import java.io.FileNotFoundException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Scanner;
+import java.util.function.Supplier;
 
 /**
- * The menu, prompts and listings the sales manager works through, and the dealership they operate
- * on. Saves the inventory file after every add, remove or sale/lease, and appends every recorded
- * contract to the contracts file.
+ * The menu, prompts and listings the sales manager works through. Every search, change and
+ * contract goes to the dealership API, which keeps the lot and prices the contracts; this class
+ * only asks the questions and shows the answers.
  */
 public class UserInterface {
     private static final int PRICE_RANGE = 1;
@@ -26,13 +30,19 @@ public class UserInterface {
     private static final int ADMIN = 11;
     private static final int QUIT = 99;
 
+    private final DealershipApi api;
+    private final Scanner keyboard;
     private Dealership dealership;
-    private final DealershipFileManager fileManager = new DealershipFileManager();
-    private final ContractDataManager contractManager = new ContractDataManager();
-    private final Scanner keyboard = new Scanner(System.in);
+
+    public UserInterface(DealershipApi api, Scanner keyboard) {
+        this.api = api;
+        this.keyboard = keyboard;
+    }
 
     public void display() {
-        init();
+        if (!init()) {
+            return;
+        }
 
         boolean running = true;
         while (running) {
@@ -51,25 +61,17 @@ public class UserInterface {
         System.out.println("Goodbye.");
     }
 
-    private void init() {
-        try {
-            dealership = fileManager.getDealership();
-            System.out.println(
-                    "Loaded "
-                            + dealership.getName()
-                            + " ("
-                            + dealership.getAllVehicles().size()
-                            + " vehicle(s)) from "
-                            + fileManager.getInventoryFile().toAbsolutePath());
-        } catch (FileNotFoundException e) {
-            dealership = new Dealership();
-            System.out.println(
-                    "Could not open "
-                            + fileManager.getInventoryFile().toAbsolutePath()
-                            + ": "
-                            + e.getMessage());
-            System.out.println("Continuing with an empty dealership.");
+    /** Fetches the dealership; false when the API cannot be reached, which ends the session. */
+    private boolean init() {
+        dealership = call(api::getDealership);
+
+        if (dealership == null) {
+            System.out.println("Start the dealership API, or point DEALERSHIP_API_URL at it, and run this again.");
+            return false;
         }
+
+        System.out.println("Connected to " + dealership.getName() + " at " + api.getBaseUrl());
+        return true;
     }
 
     private void displayMenu() {
@@ -108,51 +110,23 @@ public class UserInterface {
 
     private void processUserRequest(int command) {
         switch (command) {
-            case PRICE_RANGE:
-                processGetVehiclesInPriceRangeRequest();
-                break;
-            case MAKE_MODEL:
-                processGetVehiclesByMakeModelRequest();
-                break;
-            case YEAR_RANGE:
-                processGetVehiclesByYearRequest();
-                break;
-            case COLOR:
-                processGetVehiclesByColorRequest();
-                break;
-            case MILEAGE_RANGE:
-                processGetVehiclesInMileageRangeRequest();
-                break;
-            case TYPE:
-                processGetVehiclesByTypeRequest();
-                break;
-            case ALL_VEHICLES:
-                processGetAllVehiclesRequest();
-                break;
-            case ADD_VEHICLE:
-                processAddVehicleRequest();
-                break;
-            case REMOVE_VEHICLE:
-                processRemoveVehicleRequest();
-                break;
-            case SELL_OR_LEASE:
-                processSellOrLeaseRequest();
-                break;
-            case ADMIN:
-                processAdminRequest();
-                break;
-            case QUIT:
-                System.out.println("Goodbye.");
-                break;
-            default:
-                System.out.println("That is not a menu option. Pick a number from 1 to 11, or 99 to quit.");
-                break;
+            case PRICE_RANGE -> processGetVehiclesInPriceRangeRequest();
+            case MAKE_MODEL -> processGetVehiclesByMakeModelRequest();
+            case YEAR_RANGE -> processGetVehiclesByYearRequest();
+            case COLOR -> processGetVehiclesByColorRequest();
+            case MILEAGE_RANGE -> processGetVehiclesInMileageRangeRequest();
+            case TYPE -> processGetVehiclesByTypeRequest();
+            case ALL_VEHICLES -> processGetAllVehiclesRequest();
+            case ADD_VEHICLE -> processAddVehicleRequest();
+            case REMOVE_VEHICLE -> processRemoveVehicleRequest();
+            case SELL_OR_LEASE -> processSellOrLeaseRequest();
+            case ADMIN -> processAdminRequest();
+            default -> System.out.println("That is not a menu option. Pick a number from 1 to 11, or 99 to quit.");
         }
     }
 
     private void displayVehicles(List<Vehicle> vehicles) {
         if (vehicles == null) {
-            System.out.println("No vehicles to show.");
             return;
         }
 
@@ -176,15 +150,20 @@ public class UserInterface {
                     vehicle.getType(),
                     vehicle.getColor(),
                     vehicle.getOdometer(),
-                    vehicle.getPrice());
+                    vehicle.getPrice().toPlainString());
         }
 
         System.out.println();
         System.out.println(vehicles.size() + " vehicle(s).");
     }
 
+    /** One search on the API; the filter names are its query parameters. */
+    private void search(Map<String, ?> filters) {
+        displayVehicles(call(() -> api.searchVehicles(filters)));
+    }
+
     private void processGetAllVehiclesRequest() {
-        displayVehicles(dealership.getAllVehicles());
+        search(Map.of());
     }
 
     private void processGetVehiclesInPriceRangeRequest() {
@@ -198,17 +177,16 @@ public class UserInterface {
             return;
         }
 
-        if (lowest.compareTo(highest) >= 0) {
-            System.out.println(
-                    "Swapping them: looking for prices between " + lowest + " and " + highest + " is empty.");
+        if (lowest.compareTo(highest) > 0) {
             BigDecimal swap = lowest;
             lowest = highest;
             highest = swap;
+            System.out.println("Using " + lowest + " to " + highest + ".");
         }
 
         System.out.println();
-        System.out.println("Vehicles priced between " + lowest + " and " + highest + ":");
-        displayVehicles(dealership.getVehiclesInPriceRange(lowest, highest));
+        System.out.println("Vehicles priced from " + lowest + " to " + highest + ":");
+        search(Map.of("minPrice", lowest, "maxPrice", highest));
     }
 
     private void processGetVehiclesByMakeModelRequest() {
@@ -229,33 +207,29 @@ public class UserInterface {
 
         System.out.println();
         System.out.println("Vehicles matching " + make + " " + model + ":");
-        displayVehicles(dealership.getVehiclesByMakeModel(make, model));
+        search(Map.of("make", make, "model", model));
     }
 
     private void processGetVehiclesByYearRequest() {
-        Integer oldest = readInteger("First model year to search from (for example 2000): ");
+        Integer oldest = readInteger("First model year to include (for example 2000): ");
         if (oldest == null) {
             return;
         }
 
-        Integer newest = readInteger("Last model year to search to (for example 2015): ");
+        Integer newest = readInteger("Last model year to include (for example 2015): ");
         if (newest == null) {
             return;
         }
 
-        int lowestYear = oldest;
-        int highestYear = newest;
-
-        if (lowestYear >= highestYear) {
-            int swap = lowestYear;
-            lowestYear = highestYear;
-            highestYear = swap;
+        int lowestYear = Math.min(oldest, newest);
+        int highestYear = Math.max(oldest, newest);
+        if (oldest > newest) {
             System.out.println("Using " + lowestYear + " to " + highestYear + ".");
         }
 
         System.out.println();
-        System.out.println("Vehicles modelled between " + lowestYear + " and " + highestYear + ":");
-        displayVehicles(dealership.getVehiclesByYear(lowestYear, highestYear));
+        System.out.println("Vehicles from model years " + lowestYear + " to " + highestYear + ":");
+        search(Map.of("minYear", lowestYear, "maxYear", highestYear));
     }
 
     private void processGetVehiclesByColorRequest() {
@@ -271,33 +245,29 @@ public class UserInterface {
 
         System.out.println();
         System.out.println("Vehicles colored " + color + ":");
-        displayVehicles(dealership.getVehiclesByColor(color));
+        search(Map.of("color", color));
     }
 
     private void processGetVehiclesInMileageRangeRequest() {
-        Integer fewestMiles = readInteger("Lowest mileage to search from (for example 10000): ");
+        Integer fewestMiles = readInteger("Lowest mileage to include (for example 10000): ");
         if (fewestMiles == null) {
             return;
         }
 
-        Integer mostMiles = readInteger("Highest mileage to search to (for example 150000): ");
+        Integer mostMiles = readInteger("Highest mileage to include (for example 150000): ");
         if (mostMiles == null) {
             return;
         }
 
-        int lowestMileage = fewestMiles;
-        int highestMileage = mostMiles;
-
-        if (lowestMileage >= highestMileage) {
-            int swap = lowestMileage;
-            lowestMileage = highestMileage;
-            highestMileage = swap;
+        int lowestMileage = Math.min(fewestMiles, mostMiles);
+        int highestMileage = Math.max(fewestMiles, mostMiles);
+        if (fewestMiles > mostMiles) {
             System.out.println("Using " + lowestMileage + " to " + highestMileage + " miles.");
         }
 
         System.out.println();
-        System.out.println("Vehicles between " + lowestMileage + " and " + highestMileage + " miles:");
-        displayVehicles(dealership.getVehiclesInMileageRange(lowestMileage, highestMileage));
+        System.out.println("Vehicles with " + lowestMileage + " to " + highestMileage + " miles:");
+        search(Map.of("minMiles", lowestMileage, "maxMiles", highestMileage));
     }
 
     private void processGetVehiclesByTypeRequest() {
@@ -308,7 +278,7 @@ public class UserInterface {
 
         System.out.println();
         System.out.println("Vehicles of type " + type.name() + ":");
-        displayVehicles(dealership.getVehiclesByType(type));
+        search(Map.of("type", type.name()));
     }
 
     private void processAddVehicleRequest() {
@@ -321,8 +291,12 @@ public class UserInterface {
             return;
         }
 
-        if (dealership.findVehicleByVin(vin) != null) {
-            System.out.println("A vehicle with VIN " + vin + " is already on the lot. Vehicle not added.");
+        Optional<Vehicle> existing = call(() -> api.findVehicle(vin));
+        if (existing == null) {
+            return;
+        }
+        if (existing.isPresent()) {
+            System.out.println("A vehicle with VIN " + vin + " already exists. Vehicle not added.");
             return;
         }
 
@@ -364,16 +338,20 @@ public class UserInterface {
         }
 
         Vehicle vehicle = new Vehicle(vin, year, make, model, type, color, odometer, price);
-        dealership.addVehicle(vehicle);
+        Vehicle added = call(() -> api.addVehicle(vehicle, dealership.getDealershipId()));
+
+        if (added == null) {
+            System.out.println("Vehicle not added.");
+            return;
+        }
 
         System.out.println();
-        System.out.println("Added: " + vehicle);
-        saveInventory();
+        System.out.println("Added: " + added);
     }
 
     private void processRemoveVehicleRequest() {
         System.out.println();
-        displayVehicles(dealership.getAllVehicles());
+        processGetAllVehiclesRequest();
 
         String vin = readLine("VIN of the vehicle to remove (empty to cancel): ");
         if (vin == null || vin.isEmpty()) {
@@ -381,9 +359,9 @@ public class UserInterface {
             return;
         }
 
-        Vehicle found = dealership.findVehicleByVin(vin);
+        Vehicle found = findOnLot(vin);
         if (found == null) {
-            System.out.println("No vehicle on the lot has VIN " + vin + ". Nothing removed.");
+            System.out.println("Nothing removed.");
             return;
         }
 
@@ -395,15 +373,19 @@ public class UserInterface {
             return;
         }
 
-        dealership.removeVehicle(found);
+        Boolean removed = call(() -> {
+            api.deleteVehicle(found.getVin());
+            return true;
+        });
 
-        System.out.println("Removed " + found.getVin() + ".");
-        saveInventory();
+        if (removed != null) {
+            System.out.println("Removed " + found.getVin() + ".");
+        }
     }
 
     private void processSellOrLeaseRequest() {
         System.out.println();
-        displayVehicles(dealership.getAllVehicles());
+        processGetAllVehiclesRequest();
 
         String vin = readLine("VIN of the vehicle to sell or lease (empty to cancel): ");
         if (vin == null || vin.isEmpty()) {
@@ -411,9 +393,9 @@ public class UserInterface {
             return;
         }
 
-        Vehicle vehicle = dealership.findVehicleByVin(vin);
+        Vehicle vehicle = findOnLot(vin);
         if (vehicle == null) {
-            System.out.println("No vehicle on the lot has VIN " + vin + ". No contract created.");
+            System.out.println("No contract created.");
             return;
         }
 
@@ -436,8 +418,14 @@ public class UserInterface {
             return;
         }
 
-        if (date.isEmpty()) {
-            date = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        LocalDate contractDate = null;
+        if (!date.isEmpty()) {
+            try {
+                contractDate = LocalDate.parse(date, DateTimeFormatter.BASIC_ISO_DATE);
+            } catch (DateTimeParseException e) {
+                System.out.println("\"" + date + "\" is not a date in yyyyMMdd form. No contract created.");
+                return;
+            }
         }
 
         String kind = readLine("Is this a SALE or a LEASE? (s or l): ");
@@ -446,67 +434,89 @@ public class UserInterface {
             return;
         }
 
-        int currentYear = LocalDate.now().getYear();
-        Contract contract;
-
         if (kind.equalsIgnoreCase("l")) {
-            if (!LeaseContract.canLease(vehicle, currentYear)) {
-                System.out.println(
-                        "A " + vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
-                                + " is more than 3 years old, and only newer vehicles can be leased. No contract created.");
-                return;
-            }
-
-            contract = new LeaseContract(date, customerName, customerEmail, vehicle);
+            lease(new DealershipApi.LeaseRequest(vehicle.getVin(), contractDate, customerName, customerEmail));
         } else {
-            String finance = readLine("Finance the purchase? (y for a loan, anything else pays in full): ");
-            if (finance == null) {
-                return;
-            }
+            sell(vehicle.getVin(), contractDate, customerName, customerEmail);
+        }
+    }
 
-            SalesContract sale = new SalesContract(
-                    date, customerName, customerEmail, vehicle, finance.equalsIgnoreCase("y"));
-            chooseAddOns(sale);
-            contract = sale;
+    private void sell(String vin, LocalDate contractDate, String customerName, String customerEmail) {
+        String finance = readLine("Finance the purchase? (y for a loan, anything else pays in full): ");
+        if (finance == null) {
+            return;
         }
 
-        displayContractSummary(contract, currentYear);
+        List<String> addOns = chooseAddOns();
+        if (addOns == null) {
+            System.out.println("No contract created.");
+            return;
+        }
 
+        DealershipApi.SaleRequest request = new DealershipApi.SaleRequest(
+                vin, contractDate, customerName, customerEmail, finance.equalsIgnoreCase("y"), addOns);
+
+        SalesContract quote = call(() -> api.quoteSale(request));
+        if (quote == null) {
+            System.out.println("No contract created.");
+            return;
+        }
+
+        displaySale(quote);
+
+        if (confirmed()) {
+            SalesContract recorded = call(() -> api.recordSale(request));
+            if (recorded != null) {
+                System.out.println("Sales contract " + recorded.id() + " recorded; " + vin + " left the lot.");
+            }
+        }
+    }
+
+    private void lease(DealershipApi.LeaseRequest request) {
+        LeaseContract quote = call(() -> api.quoteLease(request));
+        if (quote == null) {
+            System.out.println("No contract created.");
+            return;
+        }
+
+        displayLease(quote);
+
+        if (confirmed()) {
+            LeaseContract recorded = call(() -> api.recordLease(request));
+            if (recorded != null) {
+                System.out.println("Lease contract " + recorded.id() + " recorded; " + request.vin() + " left the lot.");
+            }
+        }
+    }
+
+    private boolean confirmed() {
         String confirmation = readLine("Record this contract? (y to confirm, anything else cancels): ");
         if (confirmation == null || !confirmation.equalsIgnoreCase("y")) {
             System.out.println("Contract cancelled.");
-            return;
+            return false;
         }
-
-        try {
-            contractManager.saveContract(contract);
-            System.out.println("Contract saved to " + contractManager.getContractsFile().toAbsolutePath());
-        } catch (FileNotFoundException e) {
-            System.out.println("Could not save to "
-                    + contractManager.getContractsFile().toAbsolutePath() + ": " + e.getMessage());
-            System.out.println("The contract was not recorded, so the vehicle stays on the lot.");
-            return;
-        }
-
-        dealership.removeVehicle(vehicle);
-        System.out.println(vehicle.getVin() + " left the lot.");
-        saveInventory();
+        return true;
     }
 
-    private void chooseAddOns(SalesContract sale) {
-        List<AddOn> catalog = AddOn.catalog();
+    /** The names of the add-ons picked from the API's catalog; null when the catalog cannot be read. */
+    private List<String> chooseAddOns() {
+        List<AddOn> catalog = call(api::addOnCatalog);
+        if (catalog == null) {
+            return null;
+        }
 
         System.out.println();
         System.out.println("Optional add-ons for this sale:");
 
         for (int i = 0; i < catalog.size(); i++) {
             AddOn addOn = catalog.get(i);
-            System.out.println("  " + (i + 1) + " - " + addOn.getName() + "  " + addOn.getPrice().toPlainString());
+            System.out.println("  " + (i + 1) + " - " + addOn.name() + "  " + addOn.price().toPlainString());
         }
 
+        List<String> chosen = new ArrayList<>();
         String entry = readLine("Add-on numbers separated by commas (empty for none): ");
         if (entry == null || entry.isEmpty()) {
-            return;
+            return chosen;
         }
 
         for (String part : entry.split(",")) {
@@ -519,54 +529,51 @@ public class UserInterface {
 
                 if (choice < 1 || choice > catalog.size()) {
                     System.out.println("\"" + part.trim() + "\" is not an add-on number.");
-                } else {
-                    sale.addAddOn(catalog.get(choice - 1));
+                } else if (!chosen.contains(catalog.get(choice - 1).name())) {
+                    chosen.add(catalog.get(choice - 1).name());
                 }
             } catch (NumberFormatException e) {
                 System.out.println("\"" + part.trim() + "\" is not an add-on number.");
             }
         }
+
+        return chosen;
     }
 
-    private void displayContractSummary(Contract contract, int currentYear) {
-        Vehicle vehicle = contract.getVehicle();
+    private void displaySale(SalesContract sale) {
+        displayContractHeading(sale.customerName(), sale.vehicle(), sale.contractDate());
+        System.out.println("  Vehicle price:      " + sale.vehicle().getPrice().toPlainString());
 
-        System.out.println();
-        System.out.println("Contract for " + contract.getCustomerName()
-                + " on " + vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
-                + " (" + vehicle.getVin() + "), dated " + contract.getDate() + ":");
-
-        if (contract instanceof SalesContract sale) {
-            System.out.println("  Vehicle price:      " + vehicle.getPrice().toPlainString());
-
-            if (!sale.getAddOns().isEmpty()) {
-                for (AddOn addOn : sale.getAddOns()) {
-                    System.out.println("  Add-on:             " + addOn.getName()
-                            + "  " + addOn.getPrice().toPlainString());
-                }
-            }
-
-            System.out.println("  Sales tax (5%):     " + sale.getSalesTax().toPlainString());
-            System.out.println("  Recording fee:      " + sale.getRecordingFee().toPlainString());
-            System.out.println("  Processing fee:     " + sale.getProcessingFee().toPlainString());
-            System.out.println("  Total price:        " + sale.getTotalPrice().toPlainString());
-
-            if (sale.isFinanced()) {
-                boolean bigLoan = vehicle.getPrice().compareTo(SalesContract.PROCESSING_TIER) >= 0;
-                System.out.println("  Financed at " + (bigLoan ? "4.25% for 48 months" : "5.25% for 24 months"));
-                System.out.println("  Monthly payment:    " + sale.getMonthlyPayment().toPlainString());
-            } else {
-                System.out.println("  Paid in full, no monthly payment.");
-            }
-        } else {
-            LeaseContract lease = (LeaseContract) contract;
-            System.out.println("  Vehicle price:      " + vehicle.getPrice().toPlainString());
-            System.out.println("  Expected ending value: " + lease.getExpectedEndingValue().toPlainString());
-            System.out.println("  Lease fee (7%):     " + lease.getLeaseFee().toPlainString());
-            System.out.println("  Total price:        " + lease.getTotalPrice().toPlainString());
-            System.out.println("  Leased at 4.0% for 36 months");
-            System.out.println("  Monthly payment:    " + lease.getMonthlyPayment().toPlainString());
+        for (AddOn addOn : sale.addOns()) {
+            System.out.println("  Add-on:             " + addOn.name() + "  " + addOn.price().toPlainString());
         }
+
+        System.out.println("  Sales tax (5%):     " + sale.salesTax().toPlainString());
+        System.out.println("  Recording fee:      " + sale.recordingFee().toPlainString());
+        System.out.println("  Processing fee:     " + sale.processingFee().toPlainString());
+        System.out.println("  Total price:        " + sale.totalPrice().toPlainString());
+
+        if (sale.financed()) {
+            System.out.println("  Monthly payment:    " + sale.monthlyPayment().toPlainString());
+        } else {
+            System.out.println("  Paid in full, no monthly payment.");
+        }
+    }
+
+    private void displayLease(LeaseContract lease) {
+        displayContractHeading(lease.customerName(), lease.vehicle(), lease.contractDate());
+        System.out.println("  Vehicle price:      " + lease.vehicle().getPrice().toPlainString());
+        System.out.println("  Expected ending value: " + lease.expectedEndingValue().toPlainString());
+        System.out.println("  Lease fee (7%):     " + lease.leaseFee().toPlainString());
+        System.out.println("  Total price:        " + lease.totalPrice().toPlainString());
+        System.out.println("  Monthly payment:    " + lease.monthlyPayment().toPlainString());
+    }
+
+    private void displayContractHeading(String customerName, Vehicle vehicle, String date) {
+        System.out.println();
+        System.out.println("Contract for " + customerName
+                + " on " + vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                + " (" + vehicle.getVin() + "), dated " + date + ":");
     }
 
     private void processAdminRequest() {
@@ -576,18 +583,36 @@ public class UserInterface {
             return;
         }
 
-        new AdminUserInterface(contractManager, keyboard).display();
+        new AdminUserInterface(api, keyboard).display();
     }
 
-    private void saveInventory() {
+    /** The vehicle with this VIN if it is still on the lot; null (with the reason printed) otherwise. */
+    private Vehicle findOnLot(String vin) {
+        Optional<Vehicle> found = call(() -> api.findVehicle(vin));
+        if (found == null) {
+            return null;
+        }
+
+        if (found.isEmpty()) {
+            System.out.println("No vehicle has VIN " + vin + ".");
+            return null;
+        }
+
+        if (found.get().isSold()) {
+            System.out.println("Vehicle " + vin + " is already sold or leased.");
+            return null;
+        }
+
+        return found.get();
+    }
+
+    /** Runs one API call; when the API refuses it or cannot be reached, prints why and returns null. */
+    private static <T> T call(Supplier<T> request) {
         try {
-            fileManager.saveDealership(dealership);
-            System.out.println("Saved " + dealership.getAllVehicles().size()
-                    + " vehicle(s) to " + fileManager.getInventoryFile().toAbsolutePath());
-        } catch (FileNotFoundException e) {
-            System.out.println("Could not save to "
-                    + fileManager.getInventoryFile().toAbsolutePath() + ": " + e.getMessage());
-            System.out.println("The change is in memory only, so it is lost when you quit.");
+            return request.get();
+        } catch (ApiException e) {
+            System.out.println(e.getMessage() + ".");
+            return null;
         }
     }
 
