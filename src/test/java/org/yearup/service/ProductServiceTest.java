@@ -11,9 +11,13 @@ import org.yearup.repository.ProductRepository;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ProductServiceTest
@@ -71,6 +75,26 @@ class ProductServiceTest
     {
         assertEquals(List.of(cable),
                 productService.search(1, new BigDecimal("5"), new BigDecimal("100"), "Black"));
+    }
+
+    @Test
+    void updateSavesEveryField()
+    {
+        Product changes = new Product(0, "New name", new BigDecimal("12.50"), 3, "New description", "Red", 7, true, "new.jpg");
+        when(productRepository.findById(4)).thenReturn(Optional.of(shirt));
+
+        productService.update(4, changes);
+
+        verify(productRepository).save(shirt);
+        assertEquals(4, shirt.getProductId());
+        assertEquals("New name", shirt.getName());
+        assertEquals(new BigDecimal("12.50"), shirt.getPrice());
+        assertEquals(3, shirt.getCategoryId());
+        assertEquals("New description", shirt.getDescription());
+        assertEquals("Red", shirt.getSubCategory());
+        assertEquals(7, shirt.getStock());
+        assertTrue(shirt.isFeatured());
+        assertEquals("new.jpg", shirt.getImageUrl());
     }
 
     private static Product product(int id, String price, int categoryId, String subCategory, boolean featured)
