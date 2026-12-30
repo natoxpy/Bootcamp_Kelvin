@@ -20,14 +20,13 @@ Built with Java 17, Spring Boot 4, Spring Data JPA, MySQL and JWT login.
 - **Profile:** users can view and update their own details.
 - **Checkout:** turns the cart into an order.
 
-<!-- Uncomment once the images are in docs/screenshots/
-
 ## Screenshots
 
 ![Home page](docs/screenshots/home.png)
+
 ![Shopping cart](docs/screenshots/cart.png)
+
 ![Profile](docs/screenshots/profile.png)
--->
 
 ## Endpoints
 
