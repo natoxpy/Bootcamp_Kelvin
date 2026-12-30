@@ -1,6 +1,6 @@
-# Video Game Store API
+# Record Store API
 
-The backend for an online video game store: console games, PC games and gaming accessories. Shoppers can browse and search products, fill a cart that is still there the next time they log in, keep their shipping details in a profile, and check out. Admins manage the categories and products.
+The backend for an online record store: vinyl records, CDs and music accessories. Shoppers can browse and search products, fill a cart that is still there the next time they log in, keep their shipping details in a profile, and check out. Admins manage the categories and products.
 
 This is my Year Up capstone. It started as an existing API with two bugs and some missing features. I fixed the bugs and built the rest.
 
@@ -45,7 +45,7 @@ Built with Java 17, Spring Boot 4, Spring Data JPA, MySQL and JWT login.
 | GET, PUT | `/profile` | Logged in | View or update your profile |
 | POST | `/orders` | Logged in | Check out |
 
-Search filters for `/products` can be combined: `cat`, `minPrice`, `maxPrice` and `subCategory`. For example, `/products?cat=2&subCategory=RPG` lists the PC role-playing games.
+Search filters for `/products` can be combined: `cat`, `minPrice`, `maxPrice` and `subCategory`. For example, `/products?cat=1&subCategory=Jazz` lists the jazz albums on vinyl.
 
 ## An interesting piece of code
 
@@ -90,9 +90,9 @@ The full version is in [`OrderService.java`](src/main/java/org/yearup/service/Or
 
 You need Java 17 and MySQL.
 
-1. Run `database/create_database_videogamestore.sql` in MySQL Workbench. It deletes any existing `videogamestore` database first.
+1. Run `database/create_database_recordshop.sql` in MySQL Workbench. It deletes any existing `recordshop` database first.
 2. Set these environment variables:
-   - `DB_NAME`: `videogamestore`
+   - `DB_NAME`: `recordshop`
    - `DB_USERNAME`: your MySQL user (default `root`)
    - `DB_PASSWORD`: your MySQL password (default `password`)
 3. Start the API with `./mvnw spring-boot:run`, or run `ECommerceApplication` in your IDE.
